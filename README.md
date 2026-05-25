@@ -1,73 +1,62 @@
-# React + TypeScript + Vite
+# Python · Phase 1 Quiz
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A single-page web quiz for testing understanding of the 22 fundamental Python
+concepts taught in Phase 1: variables and types, control flow, functions and
+scope, data structures, modules, files, error handling, and JSON.
 
-Currently, two official plugins are available:
+31 multiple-choice questions. Answer options are shuffled on every attempt so
+the correct answer doesn't sit in the same slot twice. Past attempts (score
+and time taken) are saved to `localStorage` and shown on the start screen.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Stack
 
-## React Compiler
+- React 19 + TypeScript + Vite
+- Tailwind CSS v4
+- shadcn-style components (`Button`, `Card`, `Badge`, `Progress`, `RadioGroup`)
+- Framer Motion for question transitions and accordion expand/collapse
+- Bun as the package manager / dev server
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Scripts
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+bun install      # install dependencies
+bun run dev      # start the dev server
+bun run build    # type-check + production build to dist/
+bun run preview  # serve the production build locally
+bun run lint     # eslint
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+## Layout
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
 ```
+src/
+  App.tsx                  # phase routing (start / quiz / results), timing, storage wiring
+  data/questions.ts        # question bank (concept tag, options, correct index, explanation)
+  components/
+    QuestionCard.tsx       # one-question view with auto-advance after selection
+    ResultsView.tsx        # score, stats, collapsible review of wrong answers
+    ui/                    # local shadcn components
+  lib/
+    shuffle.ts             # per-attempt option shuffler
+    storage.ts             # localStorage attempt history + formatters
+    utils.ts               # cn() helper
+```
+
+## Adding questions
+
+Append an object to the `questions` array in `src/data/questions.ts`:
+
+```ts
+{
+  id: 32,
+  concept: "Lists",
+  difficulty: "easy",
+  prompt: "What does len([1, 2, 3]) return?",
+  options: ["2", "3", "[1, 2, 3]", "None"],
+  correctIndex: 1,
+  explanation: "len returns how many items are in the list.",
+}
+```
+
+`code` is optional — when present, it's rendered as a monospaced code block
+above the options.

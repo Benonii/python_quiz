@@ -1,7 +1,8 @@
 {
   "name": "python-phase1-quiz",
+  "description": "A multiple-choice quiz covering the 22 concepts of Python Phase 1 (variables, control flow, functions, data structures, modules, files, errors, JSON).",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",

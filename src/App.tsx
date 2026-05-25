@@ -69,7 +69,7 @@ function App() {
   function finish(lastAnswer: number) {
     const finalAnswers = [...answers]
     finalAnswers[index] = lastAnswer
-    const correct = finalAnswers.reduce(
+    const correct = finalAnswers.reduce<number>(
       (acc, a, i) => acc + (a === quizQuestions[i].correctIndex ? 1 : 0),
       0
     )
