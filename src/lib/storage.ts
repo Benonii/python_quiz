@@ -6,12 +6,13 @@ export interface Attempt {
   total: number
 }
 
-const KEY = "phase1-quiz-history"
+export const BASIC_KEY = "phase1-quiz-history"
+export const ADVANCED_KEY = "phase1-quiz-advanced-history"
 
-export function loadHistory(): Attempt[] {
+export function loadHistory(key: string = BASIC_KEY): Attempt[] {
   if (typeof window === "undefined") return []
   try {
-    const raw = window.localStorage.getItem(KEY)
+    const raw = window.localStorage.getItem(key)
     if (!raw) return []
     const parsed = JSON.parse(raw) as Attempt[]
     if (!Array.isArray(parsed)) return []
@@ -21,20 +22,20 @@ export function loadHistory(): Attempt[] {
   }
 }
 
-export function saveAttempt(attempt: Attempt): Attempt[] {
-  const history = loadHistory()
+export function saveAttempt(attempt: Attempt, key: string = BASIC_KEY): Attempt[] {
+  const history = loadHistory(key)
   const next = [attempt, ...history].slice(0, 20)
   try {
-    window.localStorage.setItem(KEY, JSON.stringify(next))
+    window.localStorage.setItem(key, JSON.stringify(next))
   } catch {
     // ignore quota / privacy mode
   }
   return next
 }
 
-export function clearHistory() {
+export function clearHistory(key: string = BASIC_KEY) {
   try {
-    window.localStorage.removeItem(KEY)
+    window.localStorage.removeItem(key)
   } catch {
     // ignore
   }
