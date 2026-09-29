@@ -9,6 +9,7 @@ const INDEX_URL = `https://cdn.jsdelivr.net/pyodide/${PYODIDE_VERSION}/full/`
 
 interface PyodideInterface {
   runPythonAsync: (code: string) => Promise<unknown>
+  loadPackage: (name: string) => Promise<unknown>
   globals: { set: (name: string, value: unknown) => void }
 }
 
@@ -210,6 +211,86 @@ export function gradeChallenge(
     py.globals.set("REQUIRE_DOCSTRING", challenge.requireDocstring)
     const json = (await py.runPythonAsync(GRADE_HARNESS)) as string
     return JSON.parse(json) as GradeResult
+  })
+}
+
+export interface LintIssue {
+  /** 1-based line numbers, 0-based columns. */
+  line: number
+  col: number
+  endLine: number
+  endCol: number
+  severity: "error" | "warning"
+  message: string
+}
+
+// pyflakes is fetched from PyPI on first lint. If that fails (offline), linting
+// falls back to syntax errors only.
+let pyflakesPromise: Promise<boolean> | null = null
+function loadPyflakes(py: PyodideInterface): Promise<boolean> {
+  if (!pyflakesPromise) {
+    pyflakesPromise = (async () => {
+      try {
+        await py.loadPackage("micropip")
+        await py.runPythonAsync(
+          "import micropip\nawait micropip.install('pyflakes')"
+        )
+        return true
+      } catch {
+        return false
+      }
+    })()
+  }
+  return pyflakesPromise
+}
+
+const LINT_HARNESS = `
+import ast, json
+
+def __lint(src, use_pyflakes):
+    try:
+        tree = compile(src, "solution.py", "exec", ast.PyCF_ONLY_AST)
+    except SyntaxError as e:
+        line = e.lineno or 1
+        col = max((e.offset or 1) - 1, 0)
+        end_line = e.end_lineno or line
+        end_col = (e.end_offset - 1) if e.end_offset and e.end_offset > 0 else col + 1
+        if (end_line, end_col) <= (line, col):
+            end_line, end_col = line, col + 1
+        return [{"line": line, "col": col, "endLine": end_line, "endCol": end_col,
+                 "severity": "error", "message": "SyntaxError: " + (e.msg or "invalid syntax")}]
+    if not use_pyflakes:
+        return []
+    from pyflakes import checker, messages as m
+    errors = (m.UndefinedName, m.UndefinedLocal, m.UndefinedExport,
+              m.ReturnOutsideFunction, m.YieldOutsideFunction,
+              m.ContinueOutsideLoop, m.BreakOutsideLoop,
+              m.DuplicateArgument, m.TooManyExpressionsInStarredAssignment)
+    lines = src.splitlines()
+    out = []
+    for msg in checker.Checker(tree, filename="solution.py").messages:
+        if isinstance(msg, m.UnusedImport):
+            end_col = len(lines[msg.lineno - 1]) if msg.lineno <= len(lines) else msg.col + 1
+        else:
+            end_col = msg.col + (len(str(msg.message_args[0])) if msg.message_args else 1)
+        out.append({"line": msg.lineno, "col": msg.col, "endLine": msg.lineno,
+                    "endCol": end_col,
+                    "severity": "error" if isinstance(msg, errors) else "warning",
+                    "message": msg.message % msg.message_args})
+    return out
+
+json.dumps(__lint(USER_CODE, USE_PYFLAKES))
+`
+
+/** Static checks: syntax errors, undefined names, unused imports/variables. */
+export function lintPython(code: string): Promise<LintIssue[]> {
+  return withLock(async () => {
+    const py = await loadPython()
+    const usePyflakes = await loadPyflakes(py)
+    py.globals.set("USER_CODE", code)
+    py.globals.set("USE_PYFLAKES", usePyflakes)
+    const json = (await py.runPythonAsync(LINT_HARNESS)) as string
+    return JSON.parse(json) as LintIssue[]
   })
 }
 
